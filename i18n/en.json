@@ -1,21 +1,21 @@
 {
-  "name": "Vinyl & Cassette Desk Player",
+  "name": "Vinyl & cassette desk player",
   "description": "Interactive retro desktop music player with two faces: a spinning vinyl turntable with live MPRIS album art and articulated tonearm, and a cassette deck with rotating toothed reels and dynamic tape packs.",
-  "widget_name": "Retro Deck Player",
-  "v_vinyl": "Vinyl Turntable",
-  "v_cassette": "Cassette Deck",
+  "widget_name": "Retro deck player",
+  "v_vinyl": "Vinyl turntable",
+  "v_cassette": "Cassette deck",
   "ws_show_info": "Show track info",
   "ws_show_controls": "Show transport buttons",
 
   "s_scroll": "Scroll wheel action",
-  "s_scroll_desc": "What scrolling over the turntable or cassette adjusts (hold Shift for the alternate action).",
+  "s_scroll_desc": "What scrolling over the turntable or cassette adjusts.",
   "opt_volume": "Volume (±5%)",
   "opt_seek": "Seek track (±5s)",
 
   "s_rpm": "Spin speed",
   "s_rpm_desc": "Rotation speed for the vinyl platter and cassette reels.",
-  "opt_33": "33⅓ RPM (Classic LP)",
-  "opt_45": "45 RPM (Single)",
+  "opt_33": "33⅓ RPM (classic LP)",
+  "opt_45": "45 RPM (single)",
 
   "s_accent": "Accent color",
   "s_accent_desc": "Theme accent color for the vinyl cartridge, cassette stripe, and progress bar.",
@@ -25,9 +25,12 @@
   "c_green": "Green",
   "c_red": "Red",
 
-  "no_media": "Nothing Playing",
-  "click_arm": "Click tonearm to play",
+  "no_media": "Nothing playing",
+  "no_media_perm": "Media access disabled",
+  "no_media_perm_desc": "Allow media permission",
+  "click_arm": "Click arm to play",
   "tap_tape": "Tap tape to play",
-  "st_playing": "NOW SPINNING",
-  "st_paused": "PAUSED"
+  "side_a": "Side A",
+  "st_playing": "Now spinning",
+  "st_paused": "Paused"
 }
