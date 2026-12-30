@@ -24,15 +24,22 @@ Widget {
 
     readonly property var mainObj: plugin ? plugin.main : null
     readonly property var themeObj: plugin ? plugin.theme : null
+    readonly property bool canMedia: root.previewMode ? true : (mainObj ? mainObj.canMedia : false)
 
     readonly property bool isPlaying: root.previewMode ? true : (mainObj ? mainObj.playing : false)
     readonly property bool hasPlayer: root.previewMode ? true : (mainObj ? mainObj.hasPlayer : false)
-    readonly property string trackTitle: root.previewMode
-        ? "Midnight City"
-        : ((mainObj && mainObj.title !== "") ? mainObj.title : (plugin ? plugin.t("no_media", "Nothing Playing") : "Nothing Playing"))
-    readonly property string trackArtist: root.previewMode
-        ? "M83 · Hurry Up, We're Dreaming"
-        : ((mainObj && mainObj.artist !== "") ? mainObj.artist : (plugin ? plugin.t("click_arm", "Click tonearm to play") : "Click tonearm to play"))
+    readonly property string trackTitle: {
+        if (root.previewMode) return "Midnight City";
+        if (!root.canMedia) return plugin ? plugin.t("no_media_perm", "Media access disabled") : "Media access disabled";
+        if (mainObj && mainObj.title !== "") return mainObj.title;
+        return plugin ? plugin.t("no_media", "Nothing playing") : "Nothing playing";
+    }
+    readonly property string trackArtist: {
+        if (root.previewMode) return "M83 · Hurry Up, We're Dreaming";
+        if (!root.canMedia) return plugin ? plugin.t("no_media_perm_desc", "Allow media permission") : "Allow media permission";
+        if (mainObj && mainObj.artist !== "") return mainObj.artist;
+        return plugin ? plugin.t("click_arm", "Click arm to play") : "Click arm to play";
+    }
     readonly property string artUrl: root.previewMode ? "" : (mainObj ? mainObj.artUrl : "")
     readonly property real posSec: root.previewMode ? 108 : (mainObj ? mainObj.position : 0)
     readonly property real lenSec: root.previewMode ? 243 : (mainObj ? mainObj.length : 0)
@@ -41,10 +48,14 @@ Widget {
     readonly property color accent: RH.pickAccent(root.themeObj, mainObj ? mainObj.accentKey : "mauve")
 
     readonly property bool wideMode: root.width >= root.height * 1.28 && (root.showTrackInfo || root.showControls)
+    readonly property real uiScale: Math.max(0.85, Math.min(1.75, Math.min(root.width / 370.0, root.height / 230.0)))
     readonly property real pad: Math.max(10, Math.round(Math.min(root.width, root.height) * 0.055))
     readonly property real discSize: root.wideMode
         ? Math.max(84, Math.floor(Math.min((root.height - root.pad * 2) * 0.92, (root.width - root.pad * 2) * 0.46)))
         : Math.max(84, Math.floor(Math.min((root.width - root.pad * 2) * 0.78, (root.height - root.pad * 2) * 0.90)))
+
+    readonly property int btnSize: Math.max(28, Math.min(54, Math.round(32 * root.uiScale)))
+    readonly property int btnIconSize: Math.max(14, Math.min(26, Math.round(16 * root.uiScale)))
 
     // Tonearm rests vertically at 0° beside the platter when paused (never enters right column),
     // and swings LEFT (+14°..+30° clockwise in QML coords) onto the vinyl grooves while playing.
@@ -57,6 +68,13 @@ Widget {
         if (!root.themeObj) return Math.max(0.0, Math.min(1.0, root.surfaceOpacity));
         var themeAlpha = root.themeObj.elementOpacity !== undefined ? root.themeObj.elementOpacity : 1.0;
         return Math.max(0.0, Math.min(1.0, themeAlpha * root.surfaceOpacity));
+    }
+
+    WheelStepper {
+        id: wheelStepper
+        onStepped: function(delta) {
+            if (!root.previewMode && root.mainObj) root.mainObj.handleWheelStep(delta);
+        }
     }
 
     Rectangle {
@@ -78,14 +96,12 @@ Widget {
             visible: root.surfaceOpacity > 0.01
         }
 
-        // Scroll anywhere over turntable for volume or seek
+        // Scroll anywhere over turntable for volume or seek (mouse & touchpad on Wayland)
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             enabled: !root.previewMode
             onWheel: function(ev) {
-                if (root.mainObj) {
-                    var shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
-                    root.mainObj.handleWheel(ev.angleDelta.y, shift);
-                }
+                wheelStepper.feed(ev.angleDelta.y);
             }
         }
 
@@ -155,20 +171,17 @@ Widget {
                                 var cy = height / 2;
                                 var r = width / 2 - 1;
 
-                                // Deep vinyl base
                                 ctx.fillStyle = "#121319";
                                 ctx.beginPath();
                                 ctx.arc(cx, cy, r, 0, Math.PI * 2);
                                 ctx.fill();
 
-                                // Subtle outer bevel rim
                                 ctx.strokeStyle = "rgba(255,255,255,0.10)";
                                 ctx.lineWidth = 1.2;
                                 ctx.beginPath();
                                 ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
                                 ctx.stroke();
 
-                                // Fine concentric micro-grooves
                                 var innerR = r * 0.43;
                                 var step = Math.max(2.6, (r - innerR) / 14);
                                 for (var gr = innerR + 4; gr < r - 3; gr += step) {
@@ -181,7 +194,6 @@ Widget {
                                     ctx.stroke();
                                 }
 
-                                // Lead-out inner groove ring
                                 ctx.strokeStyle = "rgba(255,255,255,0.14)";
                                 ctx.lineWidth = 1.2;
                                 ctx.beginPath();
@@ -197,7 +209,6 @@ Widget {
                             height: width
                             anchors.centerIn: parent
 
-                            // Fallback retro record label
                             Rectangle {
                                 anchors.fill: parent
                                 radius: width / 2
@@ -223,7 +234,6 @@ Widget {
                                 }
                             }
 
-                            // Circular masked MPRIS album art
                             Rectangle {
                                 id: artMask
                                 anchors.fill: parent
@@ -269,13 +279,13 @@ Widget {
                                     width: Math.max(4, Math.round(parent.width * 0.55))
                                     height: width
                                     radius: width / 2
-                                    color: root.themeObj ? root.themeObj.text : "#cdd6f4"
+                                    color: "#e6e9f4"
                                 }
                             }
                         }
                     }
 
-                    // Static specular light reflection over spinning vinyl (stays fixed in space!)
+                    // Static specular light reflection over spinning vinyl
                     Canvas {
                         id: sheenCanvas
                         width: platterStage.discSize
@@ -294,7 +304,6 @@ Widget {
                             var r = width / 2 - 2;
                             var ir = r * 0.44;
 
-                            // Dual opposite diagonal specular wedges
                             var angles = [[-0.95, -0.45], [2.18, 2.68]];
                             for (var i = 0; i < angles.length; i++) {
                                 ctx.save();
@@ -309,7 +318,6 @@ Widget {
                         }
                     }
 
-                    // Click platter to play/pause
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
@@ -317,7 +325,7 @@ Widget {
                     }
                 }
 
-                // Articulated Tonearm (pivots from top-right of platter stage, stays strictly inside platterStage)
+                // Articulated Tonearm (pivots from top-right of platter stage)
                 Item {
                     id: tonearmPivot
                     readonly property real armLen: Math.round(platterStage.discSize * 0.58)
@@ -327,7 +335,6 @@ Widget {
                     y: Math.max(4, platterRim.y + Math.round(platterStage.discSize * 0.06))
                     z: 10
 
-                    // Subtle vertical tonearm rest clip below pivot
                     Rectangle {
                         width: Math.max(6, Math.round(tonearmPivot.width * 0.36))
                         height: 4
@@ -338,7 +345,6 @@ Widget {
                         opacity: 0.75
                     }
 
-                    // Pivot base mount
                     Rectangle {
                         anchors.fill: parent
                         radius: width / 2
@@ -353,7 +359,6 @@ Widget {
                         }
                     }
 
-                    // Rotating arm assembly centered on pivot
                     Item {
                         id: tonearmRotator
                         width: 2
@@ -366,7 +371,6 @@ Widget {
                             NumberAnimation { duration: 480; easing.type: Easing.OutCubic }
                         }
 
-                        // Counterweight (behind pivot)
                         Rectangle {
                             width: Math.max(7, Math.round(tonearmPivot.width * 0.42))
                             height: Math.max(8, Math.round(tonearmPivot.width * 0.44))
@@ -376,7 +380,6 @@ Widget {
                             color: root.themeObj ? root.themeObj.surface1 : "#45475a"
                         }
 
-                        // Main metallic arm shaft
                         Rectangle {
                             id: armShaft
                             width: Math.max(3, Math.round(tonearmPivot.width * 0.16))
@@ -387,7 +390,6 @@ Widget {
                             color: root.themeObj ? root.themeObj.text : "#cdd6f4"
                         }
 
-                        // Angled headshell & stylus cartridge (tilts inward toward vinyl groove)
                         Item {
                             x: 1
                             y: armShaft.height - 2
@@ -401,7 +403,6 @@ Widget {
                                 y: 0
                                 color: root.isPlaying ? root.accent : (root.themeObj ? root.themeObj.surface2 : "#585b70")
 
-                                // Cartridge needle tip accent
                                 Rectangle {
                                     width: Math.max(2, Math.round(parent.width * 0.34))
                                     height: 4
@@ -414,7 +415,6 @@ Widget {
                             }
                         }
 
-                        // Generous clickable hit area along tonearm
                         MouseArea {
                             x: -14
                             y: -10
@@ -427,48 +427,52 @@ Widget {
                 }
             }
 
-            // RIGHT COLUMN: Track Info, Clickable Seek Bar, Transport Buttons (in wide mode)
+            // RIGHT COLUMN: Track Info, Clickable Seek Bar, SDK PluginIconButton Controls
             ColumnLayout {
                 visible: root.wideMode
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 8
+                Layout.minimumWidth: 0
+                spacing: Math.max(6, Math.round(8 * root.uiScale))
 
                 Item { Layout.fillHeight: true }
 
-                // Track title & artist
                 ColumnLayout {
                     visible: root.showTrackInfo
                     Layout.fillWidth: true
-                    spacing: 2
+                    spacing: Math.max(2, Math.round(3 * root.uiScale))
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 6
+                        spacing: Math.round(6 * root.uiScale)
 
                         Rectangle {
-                            width: 7
-                            height: 7
-                            radius: 4
+                            width: Math.max(6, Math.round(7 * root.uiScale))
+                            height: width
+                            radius: width / 2
                             color: root.isPlaying ? root.accent : (root.themeObj ? root.themeObj.subtext0 : "#a6adc8")
                         }
 
                         PluginText {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: root.isPlaying
-                                ? (plugin ? plugin.t("st_playing", "NOW SPINNING") : "NOW SPINNING")
-                                : (plugin ? plugin.t("st_paused", "PAUSED") : "PAUSED")
+                                ? (plugin ? plugin.t("st_playing", "Now spinning") : "Now spinning")
+                                : (plugin ? plugin.t("st_paused", "Paused") : "Paused")
                             textFormat: Text.PlainText
-                            font.pixelSize: 10
+                            font.pixelSize: Math.max(9, Math.round(10 * root.uiScale))
                             font.bold: true
                             color: root.isPlaying ? root.accent : (root.themeObj ? root.themeObj.subtext0 : "#a6adc8")
+                            elide: Text.ElideRight
                         }
                     }
 
                     PluginText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.trackTitle
                         textFormat: Text.PlainText
-                        font.pixelSize: 15
+                        font.pixelSize: Math.max(13, Math.round(15 * root.uiScale))
                         font.bold: true
                         color: root.themeObj ? root.themeObj.text : "#cdd6f4"
                         elide: Text.ElideRight
@@ -476,10 +480,13 @@ Widget {
 
                     PluginText {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         text: root.trackArtist
                         textFormat: Text.PlainText
-                        font.pixelSize: 12
+                        font.pixelSize: Math.max(11, Math.round(12 * root.uiScale))
                         color: root.themeObj ? root.themeObj.subtext0 : "#a6adc8"
+                        wrapMode: Text.WordWrap
+                        maximumLineCount: 2
                         elide: Text.ElideRight
                     }
                 }
@@ -488,23 +495,23 @@ Widget {
                 ColumnLayout {
                     visible: root.showTrackInfo
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: Math.max(3, Math.round(4 * root.uiScale))
 
                     Item {
                         Layout.fillWidth: true
-                        height: 14
+                        height: Math.max(12, Math.round(14 * root.uiScale))
 
                         Rectangle {
                             anchors.verticalCenter: parent.verticalCenter
                             width: parent.width
-                            height: 5
-                            radius: 3
+                            height: Math.max(4, Math.round(5 * root.uiScale))
+                            radius: Math.round(height / 2)
                             color: root.themeObj ? root.themeObj.surface1 : "#45475a"
 
                             Rectangle {
                                 height: parent.height
                                 width: Math.round(parent.width * Math.max(0, Math.min(1, root.prog)))
-                                radius: 3
+                                radius: parent.radius
                                 color: root.accent
                             }
                         }
@@ -525,7 +532,7 @@ Widget {
                         PluginText {
                             text: RH.formatTime(root.posSec)
                             textFormat: Text.PlainText
-                            font.pixelSize: 10
+                            font.pixelSize: Math.max(9, Math.round(10 * root.uiScale))
                             color: root.themeObj ? root.themeObj.subtext0 : "#a6adc8"
                         }
 
@@ -534,95 +541,51 @@ Widget {
                         PluginText {
                             text: root.lenSec > 0 ? RH.formatTime(root.lenSec) : "--:--"
                             textFormat: Text.PlainText
-                            font.pixelSize: 10
+                            font.pixelSize: Math.max(9, Math.round(10 * root.uiScale))
                             color: root.themeObj ? root.themeObj.subtext0 : "#a6adc8"
                         }
                     }
                 }
 
-                // Tactile Transport Buttons
+                // SDK PluginIconButton transport controls
                 RowLayout {
                     visible: root.showControls
                     Layout.fillWidth: true
-                    spacing: 7
+                    spacing: Math.max(6, Math.round(7 * root.uiScale))
 
-                    // Previous
-                    Rectangle {
+                    PluginIconButton {
                         Layout.fillWidth: true
-                        height: 32
-                        radius: root.themeObj ? root.themeObj.borderRadius : 10
-                        color: prevMouse.containsMouse && !root.previewMode
-                            ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                            : (root.themeObj ? root.themeObj.surface1 : "#45475a")
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: "󰒮"
-                            font.pixelSize: 15
-                            color: root.themeObj ? root.themeObj.text : "#cdd6f4"
-                        }
-
-                        MouseArea {
-                            id: prevMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.prevTrack()
-                        }
+                        size: root.btnSize
+                        icon: "󰒮"
+                        iconFontSize: root.btnIconSize
+                        accentColor: root.themeObj ? root.themeObj.surface1 : "#45475a"
+                        textColor: root.themeObj ? root.themeObj.text : "#cdd6f4"
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.prevTrack()
                     }
 
-                    // Play / Pause
-                    Rectangle {
+                    PluginIconButton {
                         Layout.fillWidth: true
-                        height: 32
-                        radius: root.themeObj ? root.themeObj.borderRadius : 10
-                        color: root.isPlaying
-                            ? root.accent
-                            : (playMouse.containsMouse && !root.previewMode
-                                ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                                : (root.themeObj ? root.themeObj.surface1 : "#45475a"))
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: root.isPlaying ? "󰏤" : "󰐊"
-                            font.pixelSize: 16
-                            color: root.isPlaying
-                                ? (root.themeObj ? root.themeObj.base : "#1e1e2e")
-                                : (root.themeObj ? root.themeObj.text : "#cdd6f4")
-                        }
-
-                        MouseArea {
-                            id: playMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.playPause()
-                        }
+                        size: root.btnSize
+                        icon: root.isPlaying ? "󰏤" : "󰐊"
+                        iconFontSize: root.btnIconSize + 1
+                        accentColor: root.isPlaying ? root.accent : (root.themeObj ? root.themeObj.surface1 : "#45475a")
+                        textColor: root.isPlaying
+                            ? (root.themeObj ? root.themeObj.base : "#1e1e2e")
+                            : (root.themeObj ? root.themeObj.text : "#cdd6f4")
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.playPause()
                     }
 
-                    // Next
-                    Rectangle {
+                    PluginIconButton {
                         Layout.fillWidth: true
-                        height: 32
-                        radius: root.themeObj ? root.themeObj.borderRadius : 10
-                        color: nextMouse.containsMouse && !root.previewMode
-                            ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                            : (root.themeObj ? root.themeObj.surface1 : "#45475a")
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: "󰒭"
-                            font.pixelSize: 15
-                            color: root.themeObj ? root.themeObj.text : "#cdd6f4"
-                        }
-
-                        MouseArea {
-                            id: nextMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.nextTrack()
-                        }
+                        size: root.btnSize
+                        icon: "󰒭"
+                        iconFontSize: root.btnIconSize
+                        accentColor: root.themeObj ? root.themeObj.surface1 : "#45475a"
+                        textColor: root.themeObj ? root.themeObj.text : "#cdd6f4"
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.nextTrack()
                     }
                 }
 
@@ -638,8 +601,8 @@ Widget {
             anchors.margins: 10
             z: 20
             implicitWidth: fbRow.implicitWidth + 16
-            height: 24
-            radius: 12
+            height: Math.max(22, Math.round(24 * root.uiScale))
+            radius: Math.round(height / 2)
             color: root.themeObj ? root.themeObj.surface1 : "#45475a"
 
             Row {
@@ -650,7 +613,7 @@ Widget {
                 PluginIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.mainObj ? root.mainObj.feedbackIcon : ""
-                    font.pixelSize: 12
+                    font.pixelSize: Math.max(11, Math.round(12 * root.uiScale))
                     color: root.accent
                 }
 
@@ -658,7 +621,7 @@ Widget {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.mainObj ? root.mainObj.feedbackText : ""
                     textFormat: Text.PlainText
-                    font.pixelSize: 11
+                    font.pixelSize: Math.max(10, Math.round(11 * root.uiScale))
                     font.bold: true
                     color: root.themeObj ? root.themeObj.text : "#cdd6f4"
                 }

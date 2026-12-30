@@ -12,7 +12,7 @@ An interactive retro desktop music player for Serpantinum with two switchable wi
   - Classic cassette shell with corner screws, paper label strip, album art thumbnail, and recessed tape window.
   - Dual toothed tape reels that spin while playing, with magnetic tape packs that visibly unwind from the left spool to the right spool as the track progresses.
 - **Interactive Controls**:
-  - Scroll wheel anywhere over the widget adjusts **Volume (±5%)** or **Seeks (±5s)** (configurable in settings; hold `Shift` to use the alternate action).
+  - Scroll wheel or touchpad swipe over the widget adjusts **Volume (±5%)** or **Seeks (±5s)** (configurable in plugin settings).
   - Clickable seek bar + tactile Previous / Play-Pause / Next buttons (both track info and buttons can be hidden in widget settings for a pure minimalist art piece).
 - **Zero Idle CPU**: Animations (`FrameAnimation`) run strictly while music is playing and the widget is visible — zero CPU wakeups when paused or hidden.
 

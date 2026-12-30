@@ -83,18 +83,17 @@ PluginMain {
         _showFeedback(next <= 0.001 ? "󰖁" : "󰕾", Math.round(next * 100) + "%");
     }
 
-    function handleWheel(angleDeltaY, shiftHeld) {
-        if (!angleDeltaY) return;
-        var up = angleDeltaY > 0;
-        var mode = scrollAction;
-        if (shiftHeld) mode = (mode === "volume") ? "seek" : "volume";
-
-        if (mode === "seek" && canMedia && length > 0) {
-            seekBy(up ? 5 : -5);
-        } else if (canAudio) {
-            adjustVolume(up ? 0.05 : -0.05);
+    function handleWheelStep(stepDelta) {
+        if (!stepDelta) return;
+        var dir = stepDelta > 0 ? 1 : -1;
+        if (scrollAction === "seek" && canMedia && length > 0) {
+            seekBy(dir * 5);
+        } else if (scrollAction === "volume" && canAudio) {
+            adjustVolume(dir * 0.05);
         } else if (canMedia && length > 0) {
-            seekBy(up ? 5 : -5);
+            seekBy(dir * 5);
+        } else if (canAudio) {
+            adjustVolume(dir * 0.05);
         }
     }
 

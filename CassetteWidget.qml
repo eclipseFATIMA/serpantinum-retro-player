@@ -24,14 +24,21 @@ Widget {
 
     readonly property var mainObj: plugin ? plugin.main : null
     readonly property var themeObj: plugin ? plugin.theme : null
+    readonly property bool canMedia: root.previewMode ? true : (mainObj ? mainObj.canMedia : false)
 
     readonly property bool isPlaying: root.previewMode ? true : (mainObj ? mainObj.playing : false)
-    readonly property string trackTitle: root.previewMode
-        ? "Nightcall"
-        : ((mainObj && mainObj.title !== "") ? mainObj.title : (plugin ? plugin.t("no_media", "Nothing Playing") : "Nothing Playing"))
-    readonly property string trackArtist: root.previewMode
-        ? "Kavinsky · OutRun"
-        : ((mainObj && mainObj.artist !== "") ? mainObj.artist : (plugin ? plugin.t("tap_tape", "Tap tape to play") : "Tap tape to play"))
+    readonly property string trackTitle: {
+        if (root.previewMode) return "Nightcall";
+        if (!root.canMedia) return plugin ? plugin.t("no_media_perm", "Media access disabled") : "Media access disabled";
+        if (mainObj && mainObj.title !== "") return mainObj.title;
+        return plugin ? plugin.t("no_media", "Nothing playing") : "Nothing playing";
+    }
+    readonly property string trackArtist: {
+        if (root.previewMode) return "Kavinsky · OutRun";
+        if (!root.canMedia) return plugin ? plugin.t("no_media_perm_desc", "Allow media permission") : "Allow media permission";
+        if (mainObj && mainObj.artist !== "") return mainObj.artist;
+        return plugin ? plugin.t("tap_tape", "Tap tape to play") : "Tap tape to play";
+    }
     readonly property string artUrl: root.previewMode ? "" : (mainObj ? mainObj.artUrl : "")
     readonly property real posSec: root.previewMode ? 114 : (mainObj ? mainObj.position : 0)
     readonly property real lenSec: root.previewMode ? 258 : (mainObj ? mainObj.length : 0)
@@ -39,7 +46,10 @@ Widget {
     readonly property real degPerSec: mainObj ? mainObj.reelDegPerSec : 62.0
     readonly property color accent: RH.pickAccent(root.themeObj, mainObj ? mainObj.accentKey : "mauve")
 
+    readonly property real uiScale: Math.max(0.85, Math.min(1.75, Math.min(root.width / 370.0, root.height / 230.0)))
     readonly property real pad: Math.max(11, Math.round(Math.min(root.width, root.height) * 0.06))
+    readonly property int btnSize: Math.max(26, Math.min(48, Math.round(30 * root.uiScale)))
+    readonly property int btnIconSize: Math.max(13, Math.min(24, Math.round(15 * root.uiScale)))
 
     onProgChanged: tapePackCanvas.requestPaint()
     onAccentChanged: tapePackCanvas.requestPaint()
@@ -48,6 +58,13 @@ Widget {
         if (!root.themeObj) return Math.max(0.0, Math.min(1.0, root.surfaceOpacity));
         var themeAlpha = root.themeObj.elementOpacity !== undefined ? root.themeObj.elementOpacity : 1.0;
         return Math.max(0.0, Math.min(1.0, themeAlpha * root.surfaceOpacity));
+    }
+
+    WheelStepper {
+        id: wheelStepper
+        onStepped: function(delta) {
+            if (!root.previewMode && root.mainObj) root.mainObj.handleWheelStep(delta);
+        }
     }
 
     Rectangle {
@@ -77,72 +94,68 @@ Widget {
             ]
             Rectangle {
                 required property var modelData
-                width: 6
-                height: 6
-                radius: 3
-                x: modelData.ax === 0 ? 7 : (parent.width - 13)
-                y: modelData.ay === 0 ? 7 : (parent.height - 13)
+                width: Math.max(5, Math.round(6 * root.uiScale))
+                height: width
+                radius: width / 2
+                x: modelData.ax === 0 ? 7 : (parent.width - width - 7)
+                y: modelData.ay === 0 ? 7 : (parent.height - height - 7)
                 color: root.themeObj ? root.themeObj.surface2 : "#585b70"
                 opacity: 0.65 * root.surfaceOpacity
             }
         }
 
         WheelHandler {
+            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
             enabled: !root.previewMode
             onWheel: function(ev) {
-                if (root.mainObj) {
-                    var shift = (ev.modifiers & Qt.ShiftModifier) !== 0;
-                    root.mainObj.handleWheel(ev.angleDelta.y, shift);
-                }
+                wheelStepper.feed(ev.angleDelta.y);
             }
         }
 
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: root.pad
-            spacing: 8
+            spacing: Math.max(6, Math.round(8 * root.uiScale))
 
             // 1. Cassette Paper Label Header
             Rectangle {
                 visible: root.showTrackInfo
                 Layout.fillWidth: true
-                implicitHeight: labelRow.implicitHeight + 14
+                implicitHeight: labelRow.implicitHeight + Math.round(14 * root.uiScale)
                 radius: Math.min(12, root.themeObj ? root.themeObj.borderRadius : 10)
                 color: root.themeObj ? root.themeObj.surface1 : "#45475a"
                 clip: true
 
-                // Classic cassette top color stripe
                 Rectangle {
                     anchors.top: parent.top
                     anchors.left: parent.left
                     anchors.right: parent.right
-                    height: 3
+                    height: Math.max(3, Math.round(3 * root.uiScale))
                     color: root.accent
                 }
 
                 RowLayout {
                     id: labelRow
                     anchors.fill: parent
-                    anchors.topMargin: 8
-                    anchors.bottomMargin: 6
-                    anchors.leftMargin: 9
-                    anchors.rightMargin: 9
-                    spacing: 9
+                    anchors.topMargin: Math.round(8 * root.uiScale)
+                    anchors.bottomMargin: Math.round(6 * root.uiScale)
+                    anchors.leftMargin: Math.round(9 * root.uiScale)
+                    anchors.rightMargin: Math.round(9 * root.uiScale)
+                    spacing: Math.round(9 * root.uiScale)
 
-                    // Album art thumbnail
                     Item {
-                        width: 34
-                        height: 34
+                        width: Math.max(30, Math.round(34 * root.uiScale))
+                        height: width
 
                         Rectangle {
                             anchors.fill: parent
-                            radius: 7
+                            radius: Math.round(7 * root.uiScale)
                             color: root.themeObj ? root.themeObj.surface2 : "#585b70"
 
                             PluginIcon {
                                 anchors.centerIn: parent
                                 text: "󰥠"
-                                font.pixelSize: 16
+                                font.pixelSize: Math.max(14, Math.round(16 * root.uiScale))
                                 color: root.accent
                             }
                         }
@@ -150,7 +163,7 @@ Widget {
                         Rectangle {
                             id: thumbMask
                             anchors.fill: parent
-                            radius: 7
+                            radius: Math.round(7 * root.uiScale)
                             visible: false
                             layer.enabled: thumbImg.status === Image.Ready
                         }
@@ -173,21 +186,23 @@ Widget {
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 smooth: true
-                                sourceSize.width: 96
-                                sourceSize.height: 96
+                                sourceSize.width: 128
+                                sourceSize.height: 128
                             }
                         }
                     }
 
                     ColumnLayout {
                         Layout.fillWidth: true
+                        Layout.minimumWidth: 0
                         spacing: 1
 
                         PluginText {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: root.trackTitle
                             textFormat: Text.PlainText
-                            font.pixelSize: 13
+                            font.pixelSize: Math.max(12, Math.round(13 * root.uiScale))
                             font.bold: true
                             color: root.themeObj ? root.themeObj.text : "#cdd6f4"
                             elide: Text.ElideRight
@@ -195,9 +210,10 @@ Widget {
 
                         PluginText {
                             Layout.fillWidth: true
+                            Layout.minimumWidth: 0
                             text: root.trackArtist
                             textFormat: Text.PlainText
-                            font.pixelSize: 11
+                            font.pixelSize: Math.max(10, Math.round(11 * root.uiScale))
                             color: root.themeObj ? root.themeObj.subtext0 : "#a6adc8"
                             elide: Text.ElideRight
                         }
@@ -209,9 +225,9 @@ Widget {
 
                         PluginText {
                             Layout.alignment: Qt.AlignRight
-                            text: "SIDE A"
+                            text: plugin ? plugin.t("side_a", "Side A") : "Side A"
                             textFormat: Text.PlainText
-                            font.pixelSize: 9
+                            font.pixelSize: Math.max(9, Math.round(10 * root.uiScale))
                             font.bold: true
                             color: root.accent
                         }
@@ -220,14 +236,14 @@ Widget {
                             Layout.alignment: Qt.AlignRight
                             text: RH.formatTime(root.posSec) + (root.lenSec > 0 ? (" / " + RH.formatTime(root.lenSec)) : "")
                             textFormat: Text.PlainText
-                            font.pixelSize: 10
+                            font.pixelSize: Math.max(9, Math.round(10 * root.uiScale))
                             color: root.themeObj ? root.themeObj.subtext0 : "#a6adc8"
                         }
                     }
                 }
             }
 
-            // 2. Central Recessed Tape Window with Two Spinning Reels
+            // 2. Central Recessed Tape Window with Two Spinning Reels (consistent light hubs on dark window)
             Rectangle {
                 id: tapeWindow
                 Layout.fillWidth: true
@@ -237,12 +253,11 @@ Widget {
                 color: "#111219"
                 clip: true
 
-                readonly property real reelHubSize: Math.max(28, Math.min(48, Math.round(height * 0.62)))
+                readonly property real reelHubSize: Math.max(28, Math.min(68, Math.round(height * 0.62)))
                 readonly property real leftCx: Math.round(width * 0.27)
                 readonly property real rightCx: Math.round(width * 0.73)
                 readonly property real cy: Math.round(height * 0.50)
 
-                // Magnetic tape packs around both spools (left shrinks, right grows with progress!)
                 Canvas {
                     id: tapePackCanvas
                     anchors.fill: parent
@@ -264,7 +279,6 @@ Widget {
                         var rightR = hubR + 3 + p * maxExtra;
                         var cy = tapeWindow.cy;
 
-                        // Magnetic tape brown-charcoal ribbon packs
                         ctx.fillStyle = "#26232d";
                         ctx.beginPath();
                         ctx.arc(tapeWindow.leftCx, cy, leftR, 0, Math.PI * 2);
@@ -273,8 +287,7 @@ Widget {
                         ctx.arc(tapeWindow.rightCx, cy, rightR, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // Subtle tape edge rings
-                        ctx.strokeStyle = "rgba(255,255,255,0.10)";
+                        ctx.strokeStyle = "rgba(255,255,255,0.12)";
                         ctx.lineWidth = 1;
                         ctx.beginPath();
                         ctx.arc(tapeWindow.leftCx, cy, leftR, 0, Math.PI * 2);
@@ -283,20 +296,18 @@ Widget {
                         ctx.arc(tapeWindow.rightCx, cy, rightR, 0, Math.PI * 2);
                         ctx.stroke();
 
-                        // Center window measurement ticks
                         var midX = width / 2;
-                        ctx.strokeStyle = "rgba(255,255,255,0.16)";
+                        ctx.strokeStyle = "rgba(255,255,255,0.18)";
                         ctx.lineWidth = 1;
                         for (var t = -2; t <= 2; t++) {
-                            var tx = midX + t * 9;
-                            var th = (t === 0) ? 8 : 5;
+                            var tx = midX + t * Math.max(7, Math.round(9 * root.uiScale));
+                            var th = (t === 0) ? Math.round(9 * root.uiScale) : Math.round(5 * root.uiScale);
                             ctx.beginPath();
                             ctx.moveTo(tx, cy - th / 2);
                             ctx.lineTo(tx, cy + th / 2);
                             ctx.stroke();
                         }
 
-                        // Thin moving tape strip across bottom of window
                         ctx.strokeStyle = Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.45);
                         ctx.lineWidth = 1.5;
                         ctx.beginPath();
@@ -306,7 +317,6 @@ Widget {
                     }
                 }
 
-                // Single shared FrameAnimation spinning both toothed cassette hubs ONLY when playing
                 FrameAnimation {
                     running: root.visible && !root.previewMode && root.isPlaying
                     onTriggered: {
@@ -316,7 +326,7 @@ Widget {
                     }
                 }
 
-                // Left Toothed Spool Hub
+                // Left Toothed Spool Hub (fixed high-contrast light metallic color on dark #111219 window)
                 Canvas {
                     id: leftReel
                     width: tapeWindow.reelHubSize
@@ -333,26 +343,24 @@ Widget {
                         var cy = height / 2;
                         var r = width / 2 - 1;
 
-                        // Outer hub ring
-                        ctx.fillStyle = root.themeObj ? root.themeObj.text : "#cdd6f4";
+                        ctx.fillStyle = "#e6e9f4";
                         ctx.beginPath();
                         ctx.arc(cx, cy, r, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // Inner cutout hole
                         ctx.fillStyle = "#111219";
                         ctx.beginPath();
                         ctx.arc(cx, cy, r * 0.56, 0, Math.PI * 2);
                         ctx.fill();
 
-                        // 6 drive teeth
-                        ctx.fillStyle = root.themeObj ? root.themeObj.text : "#cdd6f4";
+                        ctx.fillStyle = "#e6e9f4";
+                        var toothW = Math.max(2.6, r * 0.16);
                         for (var i = 0; i < 6; i++) {
                             var a = (i * Math.PI * 2) / 6;
                             ctx.save();
                             ctx.translate(cx, cy);
                             ctx.rotate(a);
-                            ctx.fillRect(-1.6, -r * 0.62, 3.2, r * 0.28);
+                            ctx.fillRect(-toothW / 2, -r * 0.62, toothW, r * 0.28);
                             ctx.restore();
                         }
                     }
@@ -375,7 +383,7 @@ Widget {
                         var cy = height / 2;
                         var r = width / 2 - 1;
 
-                        ctx.fillStyle = root.themeObj ? root.themeObj.text : "#cdd6f4";
+                        ctx.fillStyle = "#e6e9f4";
                         ctx.beginPath();
                         ctx.arc(cx, cy, r, 0, Math.PI * 2);
                         ctx.fill();
@@ -385,19 +393,19 @@ Widget {
                         ctx.arc(cx, cy, r * 0.56, 0, Math.PI * 2);
                         ctx.fill();
 
-                        ctx.fillStyle = root.themeObj ? root.themeObj.text : "#cdd6f4";
+                        ctx.fillStyle = "#e6e9f4";
+                        var toothW = Math.max(2.6, r * 0.16);
                         for (var i = 0; i < 6; i++) {
                             var a = (i * Math.PI * 2) / 6;
                             ctx.save();
                             ctx.translate(cx, cy);
                             ctx.rotate(a);
-                            ctx.fillRect(-1.6, -r * 0.62, 3.2, r * 0.28);
+                            ctx.fillRect(-toothW / 2, -r * 0.62, toothW, r * 0.28);
                             ctx.restore();
                         }
                     }
                 }
 
-                // Click tape window to toggle play/pause
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
@@ -405,109 +413,63 @@ Widget {
                 }
             }
 
-            // 3. Interactive Progress Track + Mechanical Deck Buttons
+            // 3. SDK PluginIconButton transport + clickable seek bar
             RowLayout {
                 visible: root.showControls
                 Layout.fillWidth: true
-                spacing: 8
+                spacing: Math.max(6, Math.round(8 * root.uiScale))
 
-                // Compact deck transport buttons
                 Row {
-                    spacing: 5
+                    spacing: Math.max(4, Math.round(5 * root.uiScale))
 
-                    Rectangle {
-                        width: 30
-                        height: 28
-                        radius: root.themeObj ? root.themeObj.borderRadius : 8
-                        color: cPrevMouse.containsMouse && !root.previewMode
-                            ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                            : (root.themeObj ? root.themeObj.surface1 : "#45475a")
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: "󰒮"
-                            font.pixelSize: 14
-                            color: root.themeObj ? root.themeObj.text : "#cdd6f4"
-                        }
-
-                        MouseArea {
-                            id: cPrevMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.prevTrack()
-                        }
+                    PluginIconButton {
+                        size: root.btnSize
+                        icon: "󰒮"
+                        iconFontSize: root.btnIconSize
+                        accentColor: root.themeObj ? root.themeObj.surface1 : "#45475a"
+                        textColor: root.themeObj ? root.themeObj.text : "#cdd6f4"
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.prevTrack()
                     }
 
-                    Rectangle {
-                        width: 36
-                        height: 28
-                        radius: root.themeObj ? root.themeObj.borderRadius : 8
-                        color: root.isPlaying
-                            ? root.accent
-                            : (cPlayMouse.containsMouse && !root.previewMode
-                                ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                                : (root.themeObj ? root.themeObj.surface1 : "#45475a"))
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: root.isPlaying ? "󰏤" : "󰐊"
-                            font.pixelSize: 15
-                            color: root.isPlaying
-                                ? (root.themeObj ? root.themeObj.base : "#1e1e2e")
-                                : (root.themeObj ? root.themeObj.text : "#cdd6f4")
-                        }
-
-                        MouseArea {
-                            id: cPlayMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.playPause()
-                        }
+                    PluginIconButton {
+                        size: root.btnSize
+                        icon: root.isPlaying ? "󰏤" : "󰐊"
+                        iconFontSize: root.btnIconSize + 1
+                        accentColor: root.isPlaying ? root.accent : (root.themeObj ? root.themeObj.surface1 : "#45475a")
+                        textColor: root.isPlaying
+                            ? (root.themeObj ? root.themeObj.base : "#1e1e2e")
+                            : (root.themeObj ? root.themeObj.text : "#cdd6f4")
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.playPause()
                     }
 
-                    Rectangle {
-                        width: 30
-                        height: 28
-                        radius: root.themeObj ? root.themeObj.borderRadius : 8
-                        color: cNextMouse.containsMouse && !root.previewMode
-                            ? (root.themeObj ? root.themeObj.surface2 : "#585b70")
-                            : (root.themeObj ? root.themeObj.surface1 : "#45475a")
-
-                        PluginIcon {
-                            anchors.centerIn: parent
-                            text: "󰒭"
-                            font.pixelSize: 14
-                            color: root.themeObj ? root.themeObj.text : "#cdd6f4"
-                        }
-
-                        MouseArea {
-                            id: cNextMouse
-                            anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: root.previewMode ? Qt.ArrowCursor : Qt.PointingHandCursor
-                            onClicked: if (!root.previewMode && root.mainObj) root.mainObj.nextTrack()
-                        }
+                    PluginIconButton {
+                        size: root.btnSize
+                        icon: "󰒭"
+                        iconFontSize: root.btnIconSize
+                        accentColor: root.themeObj ? root.themeObj.surface1 : "#45475a"
+                        textColor: root.themeObj ? root.themeObj.text : "#cdd6f4"
+                        enabled: !root.previewMode && root.canMedia
+                        onClicked: if (root.mainObj) root.mainObj.nextTrack()
                     }
                 }
 
-                // Clickable seek bar
                 Item {
                     Layout.fillWidth: true
-                    height: 20
+                    height: Math.max(18, Math.round(20 * root.uiScale))
 
                     Rectangle {
                         anchors.verticalCenter: parent.verticalCenter
                         width: parent.width
-                        height: 5
-                        radius: 3
+                        height: Math.max(4, Math.round(5 * root.uiScale))
+                        radius: Math.round(height / 2)
                         color: root.themeObj ? root.themeObj.surface1 : "#45475a"
 
                         Rectangle {
                             height: parent.height
                             width: Math.round(parent.width * Math.max(0, Math.min(1, root.prog)))
-                            radius: 3
+                            radius: parent.radius
                             color: root.accent
                         }
                     }
@@ -532,8 +494,8 @@ Widget {
             anchors.margins: 10
             z: 20
             implicitWidth: cFbRow.implicitWidth + 16
-            height: 24
-            radius: 12
+            height: Math.max(22, Math.round(24 * root.uiScale))
+            radius: Math.round(height / 2)
             color: root.themeObj ? root.themeObj.surface1 : "#45475a"
 
             Row {
@@ -544,7 +506,7 @@ Widget {
                 PluginIcon {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.mainObj ? root.mainObj.feedbackIcon : ""
-                    font.pixelSize: 12
+                    font.pixelSize: Math.max(11, Math.round(12 * root.uiScale))
                     color: root.accent
                 }
 
@@ -552,7 +514,7 @@ Widget {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.mainObj ? root.mainObj.feedbackText : ""
                     textFormat: Text.PlainText
-                    font.pixelSize: 11
+                    font.pixelSize: Math.max(10, Math.round(11 * root.uiScale))
                     font.bold: true
                     color: root.themeObj ? root.themeObj.text : "#cdd6f4"
                 }
