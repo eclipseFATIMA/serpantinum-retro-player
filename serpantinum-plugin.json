@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "id": "eclipsefatima.retro-player",
+  "name": "@name",
+  "version": "1.0.0",
+  "description": "@description",
+  "authors": ["eclipsefatima"],
+  "license": "MIT",
+  "tags": ["music", "media", "vinyl", "cassette", "retro", "turntable", "mpris", "player", "widget"],
+  "serpantinum": ">=2.8.0",
+  "api": 1,
+  "icon": "󰀥",
+  "i18n": "i18n",
+  "permissions": ["media", "audio"],
+  "main": "Main.qml",
+  "contributes": {
+    "widgets": [
+      {
+        "id": "retro-player",
+        "name": "@widget_name",
+        "icon": "󰀥",
+        "category": "plugins",
+        "defaultWidth": 370,
+        "defaultHeight": 230,
+        "defaultVariant": "vinyl",
+        "variants": {
+          "vinyl": {
+            "label": "@v_vinyl",
+            "icon": "󰀥",
+            "file": "VinylWidget.qml"
+          },
+          "cassette": {
+            "label": "@v_cassette",
+            "icon": "󰥠",
+            "file": "CassetteWidget.qml"
+          }
+        },
+        "settings": [
+          { "key": "showTrackInfo", "type": "switch", "label": "@ws_show_info", "default": true },
+          { "key": "showControls", "type": "switch", "label": "@ws_show_controls", "default": true }
+        ]
+      }
+    ],
+    "settings": [
+      {
+        "key": "scrollAction",
+        "type": "select",
+        "label": "@s_scroll",
+        "description": "@s_scroll_desc",
+        "default": "volume",
+        "options": [
+          { "value": "volume", "label": "@opt_volume" },
+          { "value": "seek", "label": "@opt_seek" }
+        ]
+      },
+      {
+        "key": "rpmSpeed",
+        "type": "select",
+        "label": "@s_rpm",
+        "description": "@s_rpm_desc",
+        "default": "33",
+        "options": [
+          { "value": "33", "label": "@opt_33" },
+          { "value": "45", "label": "@opt_45" }
+        ]
+      },
+      {
+        "key": "accentColor",
+        "type": "select",
+        "label": "@s_accent",
+        "description": "@s_accent_desc",
+        "default": "mauve",
+        "options": [
+          { "value": "mauve", "label": "@c_mauve" },
+          { "value": "blue", "label": "@c_blue" },
+          { "value": "peach", "label": "@c_peach" },
+          { "value": "green", "label": "@c_green" },
+          { "value": "red", "label": "@c_red" }
+        ]
+      }
+    ]
+  }
+}
